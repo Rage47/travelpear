@@ -1,0 +1,2427 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TravelPear</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <style>
+    :root {
+      --bg: #0f130d;
+      --surface: rgba(20, 25, 18, 0.93);
+      --surface-solid: #151b13;
+      --surface-elevated: rgba(31, 39, 27, 0.96);
+      --surface-hover: rgba(49, 62, 42, 0.85);
+      --border: rgba(196, 224, 152, 0.14);
+      --border-strong: rgba(196, 224, 152, 0.28);
+      --text: #f3f6ee;
+      --text-muted: #a6b49a;
+      --accent: #a3e635;
+      --accent-hover: #bef264;
+      --accent-ink: #121c07;
+      --accent-soft: rgba(163, 230, 53, 0.16);
+      --gold: #facc15;
+      --gold-soft: rgba(250, 204, 21, 0.18);
+      --success: #4ade80;
+      --success-soft: rgba(74, 222, 128, 0.16);
+      --danger: #f87171;
+      --danger-soft: rgba(248, 113, 113, 0.18);
+      --shadow: 0 20px 52px rgba(0, 0, 0, 0.5);
+      --radius: 16px;
+      --radius-sm: 11px;
+      --focus-ring: 0 0 0 3px rgba(163, 230, 53, 0.45);
+      --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, sans-serif;
+      --mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    [data-theme="light"] {
+      --bg: #f4f6ee;
+      --surface: rgba(253, 254, 249, 0.95);
+      --surface-solid: #fdfef9;
+      --surface-elevated: #f1f5e8;
+      --surface-hover: #e5ecd6;
+      --border: rgba(45, 68, 22, 0.14);
+      --border-strong: rgba(45, 68, 22, 0.28);
+      --text: #182211;
+      --text-muted: #536347;
+      --accent: #4d7c0f;
+      --accent-hover: #3f6212;
+      --accent-ink: #ffffff;
+      --accent-soft: rgba(77, 124, 15, 0.13);
+      --gold: #ca8a04;
+      --gold-soft: rgba(202, 138, 4, 0.14);
+      --success: #15803d;
+      --success-soft: rgba(21, 128, 61, 0.13);
+      --danger: #dc2626;
+      --danger-soft: rgba(220, 38, 38, 0.13);
+      --shadow: 0 18px 42px rgba(24, 34, 17, 0.15);
+      --focus-ring: 0 0 0 3px rgba(77, 124, 15, 0.35);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 15px;
+      line-height: 1.4;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible {
+      outline: none;
+      box-shadow: var(--focus-ring);
+    }
+
+    #map {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 1;
+      background: var(--bg);
+    }
+
+    #map.osm-dark .leaflet-tile-pane {
+      filter: invert(100%) hue-rotate(180deg) brightness(94%) contrast(90%);
+    }
+
+    .leaflet-control-zoom {
+      border: 1px solid var(--border-strong) !important;
+      border-radius: 13px !important;
+      overflow: hidden;
+      box-shadow: var(--shadow) !important;
+      margin: 18px !important;
+    }
+    .leaflet-control-zoom a {
+      background: var(--surface) !important;
+      backdrop-filter: blur(14px);
+      color: var(--text) !important;
+      border-bottom: 1px solid var(--border) !important;
+      width: 44px !important;
+      height: 44px !important;
+      line-height: 44px !important;
+      font-size: 20px !important;
+      font-weight: 600 !important;
+    }
+    .leaflet-control-zoom a:hover { background: var(--surface-hover) !important; }
+    .leaflet-control-attribution {
+      background: var(--surface) !important;
+      color: var(--text-muted) !important;
+      backdrop-filter: blur(10px);
+      border-top-left-radius: 8px;
+      font-size: 11px !important;
+      padding: 3px 8px !important;
+    }
+    .leaflet-control-attribution a { color: var(--text-muted) !important; }
+
+    .panel {
+      background: var(--surface);
+      backdrop-filter: blur(22px) saturate(160%);
+      -webkit-backdrop-filter: blur(22px) saturate(160%);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      border-radius: var(--radius);
+    }
+
+    .sidebar {
+      position: fixed;
+      top: 18px;
+      left: 18px;
+      bottom: 18px;
+      width: 430px;
+      max-width: calc(100vw - 36px);
+      z-index: 1000;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s;
+    }
+
+    .sidebar.collapsed {
+      transform: translateX(calc(-100% - 28px));
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .sidebar-expand-btn {
+      position: fixed;
+      top: 18px;
+      left: 18px;
+      z-index: 1001;
+      display: none;
+      align-items: center;
+      gap: 10px;
+      min-height: 46px;
+      padding: 10px 16px;
+      cursor: pointer;
+      color: var(--text);
+      font-size: 15px;
+      font-weight: 700;
+    }
+    .sidebar.collapsed + .sidebar-expand-btn { display: inline-flex; }
+
+    .sidebar-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 18px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 18px;
+      letter-spacing: -0.025em;
+    }
+
+    .pear-mark {
+      width: 26px;
+      height: 26px;
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .version-pill {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      padding: 3px 8px;
+      border-radius: 7px;
+    }
+
+    .icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-elevated);
+      color: var(--text);
+      font-size: 16px;
+      cursor: pointer;
+      transition: all 0.15s;
+      flex-shrink: 0;
+    }
+    .icon-btn:hover {
+      background: var(--surface-hover);
+      border-color: var(--border-strong);
+    }
+    .icon-btn.danger:hover {
+      background: var(--danger-soft);
+      color: var(--danger);
+      border-color: rgba(248, 113, 113, 0.45);
+    }
+
+    .device-section {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .row { display: flex; align-items: center; gap: 10px; }
+    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+    .status-badge .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-muted);
+    }
+    .status-badge.connected {
+      color: var(--success);
+      background: var(--success-soft);
+      border-color: rgba(74, 222, 128, 0.35);
+    }
+    .status-badge.connected .dot {
+      background: var(--success);
+      box-shadow: 0 0 9px var(--success);
+    }
+    .status-badge.spoofing {
+      color: var(--accent);
+      background: var(--accent-soft);
+      border-color: rgba(163, 230, 53, 0.42);
+    }
+    .status-badge.spoofing .dot {
+      background: var(--accent);
+      animation: pulse 1.6s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(1.35); }
+    }
+
+    select, input[type="text"], input[type="number"] {
+      width: 100%;
+      min-height: 42px;
+      background: var(--surface-elevated);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 9px 12px;
+      font-family: var(--font);
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    select:focus, input:focus {
+      border-color: var(--accent);
+      box-shadow: var(--focus-ring);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      min-height: 42px;
+      padding: 9px 15px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      background: var(--surface-elevated);
+      color: var(--text);
+      font-family: var(--font);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+    .btn:hover:not(:disabled) {
+      background: var(--surface-hover);
+      border-color: var(--accent);
+    }
+    .btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-ink);
+    }
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+    .btn-danger {
+      background: var(--danger-soft);
+      border-color: rgba(248, 113, 113, 0.42);
+      color: var(--danger);
+    }
+    .btn-danger:hover:not(:disabled) {
+      background: rgba(248, 113, 113, 0.28);
+      border-color: var(--danger);
+    }
+    .btn-sm {
+      min-height: 36px;
+      padding: 6px 12px;
+      font-size: 13px;
+    }
+    .btn-full { width: 100%; }
+
+    .search-wrap {
+      position: relative;
+      padding: 14px 18px 12px;
+      border-bottom: 1px solid var(--border);
+      z-index: 30;
+    }
+
+    .search-input-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+      flex: 1;
+    }
+
+    .search-input-box input {
+      padding-left: 36px;
+      padding-right: 36px;
+    }
+
+    .search-icon {
+      position: absolute;
+      left: 12px;
+      color: var(--text-muted);
+      font-size: 16px;
+      pointer-events: none;
+    }
+
+    .search-clear {
+      position: absolute;
+      right: 5px;
+      display: none;
+      min-width: 28px;
+      height: 28px;
+      border: none;
+      background: transparent;
+    }
+    .search-clear.visible { display: inline-flex; }
+
+    .search-results {
+      position: absolute;
+      left: 18px;
+      right: 18px;
+      top: calc(100% - 4px);
+      z-index: 50;
+      background: var(--surface-solid);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      box-shadow: var(--shadow);
+      max-height: 300px;
+      overflow-y: auto;
+      display: none;
+    }
+    .search-results.open { display: block; }
+
+    .search-item {
+      padding: 12px 14px;
+      cursor: pointer;
+      border-bottom: 1px solid var(--border);
+      transition: background 0.12s;
+    }
+    .search-item:last-child { border-bottom: none; }
+    .search-item:hover { background: var(--surface-hover); }
+    .search-item-title { font-weight: 700; font-size: 14px; line-height: 1.35; }
+    .search-item-sub {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 4px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .search-status {
+      padding: 12px 14px;
+      font-size: 13.5px;
+      color: var(--text-muted);
+    }
+
+    .tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      padding: 6px 18px 0;
+      gap: 6px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: none;
+      border-bottom: 3px solid transparent;
+      color: var(--text-muted);
+      min-height: 44px;
+      padding: 10px 6px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .tab-btn:hover { color: var(--text); }
+    .tab-btn.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+    }
+
+    .tab-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 18px;
+      display: none;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .tab-body.active { display: flex; }
+
+    .tab-body::-webkit-scrollbar { width: 6px; }
+    .tab-body::-webkit-scrollbar-thumb {
+      background: var(--border-strong);
+      border-radius: 999px;
+    }
+
+    .card {
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .section-label {
+      font-size: 11.5px;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .coords-display {
+      font-family: var(--mono);
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .place-label {
+      font-size: 13.5px;
+      color: var(--text-muted);
+      line-height: 1.4;
+      min-height: 19px;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text);
+    }
+
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 46px;
+      height: 26px;
+      flex-shrink: 0;
+    }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute;
+      inset: 0;
+      background: var(--border-strong);
+      border-radius: 999px;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .slider:before {
+      content: "";
+      position: absolute;
+      height: 20px;
+      width: 20px;
+      left: 3px;
+      bottom: 3px;
+      background: #ffffff;
+      border-radius: 50%;
+      transition: 0.2s;
+      box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
+    }
+    .switch input:checked + .slider { background: var(--accent); }
+    .switch input:checked + .slider:before { transform: translateX(20px); }
+
+    input[type="range"] {
+      width: 100%;
+      height: 8px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .dpad-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 60px);
+      grid-template-rows: repeat(3, 48px);
+      gap: 8px;
+      justify-content: center;
+      margin: 4px 0;
+    }
+
+    .dpad-btn {
+      border-radius: 11px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 19px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.12s;
+      user-select: none;
+    }
+    .dpad-btn:hover { background: var(--surface-hover); border-color: var(--accent); }
+    .dpad-btn:active { transform: scale(0.94); background: var(--accent); color: var(--accent-ink); }
+    .dpad-center {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--text-muted);
+      cursor: default;
+      background: transparent;
+      border-style: dashed;
+    }
+    .dpad-center:hover { background: transparent; border-color: var(--border-strong); }
+
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+    .chip {
+      min-height: 34px;
+      padding: 6px 13px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text-muted);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .chip:hover { color: var(--text); border-color: var(--accent); }
+    .chip.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .place-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .place-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 13px;
+      border-radius: 12px;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .place-item:hover {
+      border-color: var(--accent);
+      background: var(--surface-hover);
+    }
+
+    .place-item-main {
+      min-width: 0;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .place-item-name {
+      font-weight: 700;
+      font-size: 14.5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .place-item-meta {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 7px;
+    }
+
+    .tag-pill {
+      font-family: var(--font);
+      font-size: 11.5px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 22px 16px;
+      color: var(--text-muted);
+      font-size: 13.5px;
+      border: 1px dashed var(--border-strong);
+      border-radius: 12px;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      background: var(--border);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 0.35s linear;
+    }
+
+    .top-right-hud {
+      position: fixed;
+      top: 18px;
+      right: 18px;
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .hud-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 46px;
+      padding: 6px 14px;
+      font-size: 13.5px;
+    }
+
+    .hud-pill select {
+      width: auto;
+      min-height: 34px;
+      padding: 4px 8px;
+      font-size: 13.5px;
+      font-weight: 600;
+      border: none;
+      background: transparent;
+    }
+
+    .context-menu {
+      position: fixed;
+      z-index: 2000;
+      min-width: 225px;
+      padding: 6px;
+      display: none;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .context-menu.open { display: flex; }
+    .context-item {
+      text-align: left;
+      background: transparent;
+      border: none;
+      color: var(--text);
+      min-height: 40px;
+      padding: 9px 12px;
+      border-radius: 9px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .context-item:hover { background: var(--surface-hover); }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 3000;
+      background: rgba(0, 0, 0, 0.62);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal-card {
+      width: 430px;
+      max-width: 100%;
+      padding: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+    }
+    .modal-title { font-size: 18px; font-weight: 800; }
+
+    .toast-stack {
+      position: fixed;
+      bottom: 22px;
+      right: 22px;
+      z-index: 3500;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      pointer-events: none;
+    }
+    .toast {
+      pointer-events: auto;
+      padding: 12px 16px;
+      border-radius: 12px;
+      background: var(--surface-solid);
+      border: 1px solid var(--border-strong);
+      box-shadow: var(--shadow);
+      font-size: 14px;
+      font-weight: 600;
+      max-width: 380px;
+      animation: slideIn 0.2s ease;
+    }
+    .toast.success { border-left: 4px solid var(--success); }
+    .toast.error { border-left: 4px solid var(--danger); }
+    .toast.info { border-left: 4px solid var(--accent); }
+
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    #map {
+      --pin-scale: 1.12;
+      --subpin-scale: 1.05;
+    }
+
+    .target-pin-wrap {
+      width: 44px;
+      height: 56px;
+      transform: scale(var(--pin-scale));
+      transform-origin: 22px 52px;
+      transition: transform 0.14s ease-out;
+      filter: drop-shadow(0 5px 7px rgba(0, 0, 0, 0.52));
+      cursor: grab;
+    }
+    .target-pin-wrap:active {
+      cursor: grabbing;
+    }
+    .target-pin-wrap.dropping svg {
+      animation: pinDrop 0.28s cubic-bezier(0.22, 1.4, 0.36, 1);
+    }
+
+    @keyframes pinDrop {
+      0% { transform: translateY(-16px) scaleY(1.06); opacity: 0.7; }
+      70% { transform: translateY(2px) scaleY(0.95); opacity: 1; }
+      100% { transform: translateY(0) scaleY(1); opacity: 1; }
+    }
+
+    .live-beacon-wrap {
+      position: relative;
+      width: 28px;
+      height: 28px;
+      transform: scale(var(--subpin-scale));
+      transform-origin: 14px 14px;
+      transition: transform 0.14s ease-out;
+    }
+    .live-beacon-ring {
+      position: absolute;
+      inset: -8px;
+      border-radius: 50%;
+      background: rgba(163, 230, 53, 0.38);
+      border: 2px solid rgba(163, 230, 53, 0.85);
+      animation: radarPulse 1.8s ease-out infinite;
+    }
+    .live-beacon-core {
+      position: absolute;
+      inset: 3px;
+      border-radius: 50%;
+      background: #84cc16;
+      border: 3.5px solid #ffffff;
+      box-shadow: 0 3px 12px rgba(0, 0, 0, 0.55);
+    }
+
+    @keyframes radarPulse {
+      0% { transform: scale(0.55); opacity: 0.95; }
+      100% { transform: scale(1.75); opacity: 0; }
+    }
+
+    .bookmark-pin-wrap {
+      width: 28px;
+      height: 36px;
+      transform: scale(var(--subpin-scale));
+      transform-origin: 14px 34px;
+      transition: transform 0.14s ease-out;
+      filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.5));
+    }
+
+    .route-wp-dot {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #f59e0b;
+      border: 2.5px solid #ffffff;
+      color: #182211;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5);
+      transform: scale(var(--subpin-scale));
+      transform-origin: 11px 11px;
+      transition: transform 0.14s ease-out;
+    }
+
+    @media (max-width: 780px) {
+      .sidebar { width: calc(100vw - 24px); left: 12px; top: 12px; bottom: 12px; }
+      .top-right-hud { top: auto; bottom: 16px; right: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+
+  <aside id="sidebar" class="sidebar panel" aria-label="TravelPear Controls">
+    <div class="sidebar-header">
+      <div class="brand">
+        <span class="pear-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="26" height="26" fill="none">
+            <path d="M16.5 8.5C16.8 5.2 19.2 3.2 22.5 3.5C22.2 6.6 19.8 8.8 16.5 8.5Z" fill="#65a30d"/>
+            <path d="M16 7.5C15.6 5.2 14.8 3.6 13.6 2.8" stroke="#a16207" stroke-width="2" stroke-linecap="round"/>
+            <path d="M16 9C13.1 9 11.4 11.4 10.6 14.2C9.8 17.1 7.5 19.2 7.5 22.4C7.5 26.7 11.2 29.5 16 29.5C20.8 29.5 24.5 26.7 24.5 22.4C24.5 19.2 22.2 17.1 21.4 14.2C20.6 11.4 18.9 9 16 9Z" fill="url(#pearGrad)"/>
+            <circle cx="13.2" cy="21.5" r="2.1" fill="#fef08a" fill-opacity="0.55"/>
+            <defs>
+              <linearGradient id="pearGrad" x1="9" y1="9" x2="23" y2="29" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#bef264"/>
+                <stop offset="0.55" stop-color="#84cc16"/>
+                <stop offset="1" stop-color="#4d7c0f"/>
+              </linearGradient>
+            </defs>
+          </svg>
+        </span>
+        <span>TravelPear</span>
+        <span class="version-pill">{{ app_version_num }}</span>
+      </div>
+      <div class="row">
+        <button id="themeToggleBtn" class="icon-btn" title="Toggle Light/Dark Theme" aria-label="Toggle Light or Dark Theme">◐</button>
+        <button id="collapseBtn" class="icon-btn" title="Hide Sidebar" aria-label="Hide Sidebar">⟨</button>
+      </div>
+    </div>
+
+    <div class="device-section">
+      <div class="row-between">
+        <span class="section-label">Device</span>
+        <span id="connBadge" class="status-badge" aria-live="polite">
+          <span class="dot"></span>
+          <span id="connBadgeText">Disconnected</span>
+        </span>
+      </div>
+      <div class="row">
+        <select id="deviceSelect" aria-label="Select iOS Device">
+          <option value="">Scanning for iOS devices…</option>
+        </select>
+        <button id="refreshDevicesBtn" class="icon-btn" title="Refresh Devices" aria-label="Refresh Devices">↻</button>
+      </div>
+      <div class="row">
+        <button id="connectBtn" class="btn btn-primary btn-full">Connect Device</button>
+        <button id="disconnectBtn" class="btn btn-full" style="display:none;">Disconnect</button>
+      </div>
+    </div>
+
+    <div class="search-wrap">
+      <div class="row">
+        <div class="search-input-box">
+          <span class="search-icon" aria-hidden="true">⌕</span>
+          <input id="searchInput" type="text" placeholder="Search city, place, lat,lng, or Maps URL (/)" autocomplete="off" aria-label="Search Location" />
+          <button id="searchClearBtn" class="icon-btn search-clear" title="Clear Search" aria-label="Clear Search">×</button>
+        </div>
+        <button id="searchGoBtn" class="btn" title="Search and Jump">Search</button>
+      </div>
+      <div id="searchResults" class="search-results" role="listbox" aria-label="Search Results"></div>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button class="tab-btn active" data-tab="control" role="tab" aria-selected="true">Teleport</button>
+      <button class="tab-btn" data-tab="places" role="tab" aria-selected="false">Places</button>
+      <button class="tab-btn" data-tab="routes" role="tab" aria-selected="false">Routes</button>
+    </div>
+
+    <div id="tab-control" class="tab-body active" role="tabpanel">
+      <div class="card">
+        <div class="row-between">
+          <span class="section-label">Selected Pin</span>
+          <div class="row">
+            <button id="copyCoordsBtn" class="btn btn-sm" title="Copy Coordinates">Copy</button>
+            <button id="savePinBtn" class="btn btn-sm" title="Save to Places">★ Save</button>
+          </div>
+        </div>
+        <div id="coordsText" class="coords-display">51.339700, 12.373100</div>
+        <div id="placeLabel" class="place-label">Click anywhere on the map to place pin</div>
+        <div class="row">
+          <button id="teleportBtn" class="btn btn-primary btn-full" disabled>Teleport Here</button>
+          <button id="stopSpoofBtn" class="btn btn-danger" disabled title="Restore real device GPS">Stop</button>
+        </div>
+        <label class="toggle-row" for="autoTeleportToggle">
+          <span>Auto-teleport on map click</span>
+          <span class="switch">
+            <input id="autoTeleportToggle" type="checkbox" />
+            <span class="slider"></span>
+          </span>
+        </label>
+      </div>
+
+      <div class="card">
+        <div class="row-between">
+          <span class="section-label">GPS Signal Drift (Jitter)</span>
+          <span id="jitterValue" class="coords-display">0 m</span>
+        </div>
+        <input id="jitterSlider" type="range" min="0" max="25" step="1" value="0" aria-label="GPS Signal Drift in meters" />
+      </div>
+
+      <div class="card">
+        <div class="row-between">
+          <span class="section-label">Joystick Nudge</span>
+          <label class="toggle-row" style="gap:8px; font-size:13px;" for="wasdToggle">
+            <span style="color:var(--text-muted);">WASD Keys</span>
+            <span class="switch">
+              <input id="wasdToggle" type="checkbox" />
+              <span class="slider"></span>
+            </span>
+          </label>
+        </div>
+        <div class="chip-row" id="nudgeStepChips">
+          <button class="chip" data-step="5">5 m</button>
+          <button class="chip active" data-step="15">15 m</button>
+          <button class="chip" data-step="50">50 m</button>
+          <button class="chip" data-step="200">200 m</button>
+        </div>
+        <div class="dpad-grid" role="group" aria-label="Directional Nudge Pad">
+          <button class="dpad-btn" data-bearing="315" aria-label="Nudge North-West">↖</button>
+          <button class="dpad-btn" data-bearing="0" aria-label="Nudge North">↑</button>
+          <button class="dpad-btn" data-bearing="45" aria-label="Nudge North-East">↗</button>
+          <button class="dpad-btn" data-bearing="270" aria-label="Nudge West">←</button>
+          <div class="dpad-btn dpad-center" id="dpadStepLabel">15m</div>
+          <button class="dpad-btn" data-bearing="90" aria-label="Nudge East">→</button>
+          <button class="dpad-btn" data-bearing="225" aria-label="Nudge South-West">↙</button>
+          <button class="dpad-btn" data-bearing="180" aria-label="Nudge South">↓</button>
+          <button class="dpad-btn" data-bearing="135" aria-label="Nudge South-East">↘</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="tab-places" class="tab-body" role="tabpanel">
+      <div class="row">
+        <input id="bookmarkFilterInput" type="text" placeholder="Filter saved places…" aria-label="Filter Saved Places" />
+        <button id="exportBookmarksBtn" class="btn btn-sm" title="Export Places JSON">Export</button>
+        <button id="importBookmarksBtn" class="btn btn-sm" title="Import Places JSON">Import</button>
+        <input id="importBookmarksFile" type="file" accept=".json" style="display:none;" />
+      </div>
+
+      <div id="tagFilterRow" class="chip-row"></div>
+
+      <div>
+        <div class="row-between" style="margin-bottom:10px;">
+          <span class="section-label">Saved Places</span>
+          <span id="bookmarkCount" class="version-pill">0</span>
+        </div>
+        <div id="bookmarksList" class="place-list"></div>
+      </div>
+
+      <div>
+        <div class="row-between" style="margin-bottom:10px;">
+          <span class="section-label">Recent</span>
+          <button id="clearRecentsBtn" class="btn btn-sm">Clear</button>
+        </div>
+        <div id="recentsList" class="place-list"></div>
+      </div>
+    </div>
+
+    <div id="tab-routes" class="tab-body" role="tabpanel">
+      <div class="card">
+        <div class="row-between">
+          <span class="section-label">Route Builder</span>
+          <span id="routeStatsLabel" class="coords-display" style="font-size:13px;">0 pts · 0 m</span>
+        </div>
+        <div class="row">
+          <button id="drawRouteBtn" class="btn btn-full">Draw on Map</button>
+          <button id="importGpxBtn" class="btn">Import GPX</button>
+          <input id="gpxFileInput" type="file" accept=".gpx,.xml" style="display:none;" />
+        </div>
+        <div class="row">
+          <button id="undoWaypointBtn" class="btn btn-sm btn-full">Undo</button>
+          <button id="clearRouteBtn" class="btn btn-sm btn-full">Clear</button>
+          <button id="saveRouteBtn" class="btn btn-sm btn-full">Save</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row-between">
+          <span class="section-label">Playback Speed</span>
+          <span id="speedValueLabel" class="coords-display">12 km/h</span>
+        </div>
+        <div class="chip-row" id="speedPresets">
+          <button class="chip" data-speed="5">Walk 5</button>
+          <button class="chip active" data-speed="12">Jog 12</button>
+          <button class="chip" data-speed="22">Bike 22</button>
+          <button class="chip" data-speed="55">Drive 55</button>
+          <button class="chip" data-speed="120">Fast 120</button>
+        </div>
+        <input id="speedSlider" type="range" min="1" max="150" step="1" value="12" aria-label="Route Playback Speed in km/h" />
+        <label class="toggle-row" for="loopRouteToggle">
+          <span>Loop continuously</span>
+          <span class="switch">
+            <input id="loopRouteToggle" type="checkbox" />
+            <span class="slider"></span>
+          </span>
+        </label>
+        <div class="progress-track">
+          <div id="routeProgressFill" class="progress-fill"></div>
+        </div>
+        <div class="row">
+          <button id="playRouteBtn" class="btn btn-primary btn-full" disabled>Start Route</button>
+          <button id="pauseRouteBtn" class="btn" disabled>Pause</button>
+          <button id="stopRouteBtn" class="btn btn-danger" disabled>Stop</button>
+        </div>
+      </div>
+
+      <div>
+        <div class="row-between" style="margin-bottom:10px;">
+          <span class="section-label">Saved Routes</span>
+          <span id="savedRoutesCount" class="version-pill">0</span>
+        </div>
+        <div id="savedRoutesList" class="place-list"></div>
+      </div>
+    </div>
+  </aside>
+
+  <button id="expandSidebarBtn" class="sidebar-expand-btn panel" aria-label="Open TravelPear Sidebar">
+    <span aria-hidden="true">🍐</span>
+    <span>TravelPear</span>
+  </button>
+
+  <div class="top-right-hud">
+    <div id="liveTelemetryPill" class="panel hud-pill">
+      <span id="liveStatusBadge" class="status-badge" aria-live="polite">
+        <span class="dot"></span>
+        <span id="liveStatusText">Real GPS</span>
+      </span>
+      <span id="liveCoordsReadout" class="coords-display" style="font-size:13px; display:none;"></span>
+    </div>
+    <div class="panel hud-pill">
+      <select id="tileStyleSelect" title="Map Style" aria-label="Map Tile Style">
+        <option value="osm">OpenStreetMap</option>
+        <option value="osm_dark">OSM Dark</option>
+        <option value="topo">OpenTopoMap</option>
+        <option value="satellite">Satellite</option>
+      </select>
+    </div>
+    <button id="exitServerBtn" class="panel icon-btn danger" style="min-width:46px; height:46px; font-size:18px;" title="Stop TravelPear Server" aria-label="Stop TravelPear Server">⏻</button>
+  </div>
+
+  <div id="contextMenu" class="context-menu panel" role="menu">
+    <button class="context-item" data-action="teleport" role="menuitem">Teleport Here</button>
+    <button class="context-item" data-action="pin" role="menuitem">Move Pin Here</button>
+    <button class="context-item" data-action="save" role="menuitem">Save Location…</button>
+    <button class="context-item" data-action="waypoint" role="menuitem">Add Route Waypoint</button>
+    <button class="context-item" data-action="copy" role="menuitem">Copy Coordinates</button>
+  </div>
+
+  <div id="saveModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="saveModalTitle">
+    <div class="modal-card panel">
+      <div class="row-between">
+        <span id="saveModalTitle" class="modal-title">Save Location</span>
+        <button id="closeSaveModalBtn" class="icon-btn" aria-label="Close">×</button>
+      </div>
+      <div>
+        <label class="section-label" for="saveNameInput">Name</label>
+        <input id="saveNameInput" type="text" placeholder="e.g. Leipzig Office, Munich Center" style="margin-top:6px;" />
+      </div>
+      <div>
+        <label class="section-label" for="saveTagInput">Tag</label>
+        <input id="saveTagInput" type="text" placeholder="Pinned, Home, Work, Travel…" value="Pinned" style="margin-top:6px;" />
+      </div>
+      <div id="saveCoordsPreview" class="coords-display" style="font-size:13px; color:var(--text-muted);"></div>
+      <div class="row" style="justify-content:flex-end;">
+        <button id="cancelSaveModalBtn" class="btn">Cancel</button>
+        <button id="confirmSaveModalBtn" class="btn btn-primary">Save Place</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="devModeModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="devModeTitle">
+    <div class="modal-card panel">
+      <div id="devModeTitle" class="modal-title">Developer Mode Required</div>
+      <p style="color:var(--text-muted); line-height:1.55;">
+        This iOS device does not have Developer Mode enabled. You can enable it in
+        <strong>Settings → Privacy &amp; Security → Developer Mode</strong> or attempt automatic activation below.
+      </p>
+      <div class="row" style="justify-content:flex-end;">
+        <button id="cancelDevModeBtn" class="btn">Close</button>
+        <button id="enableDevModeBtn" class="btn btn-primary">Enable Automatically</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastStack" class="toast-stack" aria-live="polite"></div>
+
+  <script>
+    const TILE_LAYERS = {
+      osm: L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: "&copy; OpenStreetMap contributors",
+        maxZoom: 19,
+      }),
+      osm_dark: L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: "&copy; OpenStreetMap contributors",
+        maxZoom: 19,
+      }),
+      topo: L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png", {
+        attribution: "&copy; OpenStreetMap contributors, &copy; OpenTopoMap",
+        maxZoom: 17,
+      }),
+      satellite: L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+        attribution: "&copy; Esri",
+        maxZoom: 19,
+      }),
+    };
+
+    const ZOOM_BY_PLACE_TYPE = {
+      country: { zoom: 6, maxZoom: 7 },
+      state: { zoom: 8, maxZoom: 9 },
+      region: { zoom: 8, maxZoom: 10 },
+      province: { zoom: 8, maxZoom: 10 },
+      county: { zoom: 10, maxZoom: 11 },
+      city: { zoom: 12, maxZoom: 13 },
+      municipality: { zoom: 12, maxZoom: 13 },
+      town: { zoom: 13, maxZoom: 14 },
+      borough: { zoom: 13, maxZoom: 14 },
+      district: { zoom: 13, maxZoom: 14 },
+      suburb: { zoom: 14, maxZoom: 15 },
+      village: { zoom: 14, maxZoom: 15 },
+      quarter: { zoom: 15, maxZoom: 16 },
+      neighbourhood: { zoom: 15, maxZoom: 16 },
+      locality: { zoom: 14, maxZoom: 15 },
+      street: { zoom: 16, maxZoom: 17 },
+      road: { zoom: 16, maxZoom: 17 },
+      residential: { zoom: 16, maxZoom: 17 },
+      house: { zoom: 17, maxZoom: 17 },
+      building: { zoom: 17, maxZoom: 17 },
+      aerodrome: { zoom: 14, maxZoom: 15 },
+      airport: { zoom: 14, maxZoom: 15 },
+      park: { zoom: 15, maxZoom: 16 },
+      station: { zoom: 16, maxZoom: 17 },
+      railway: { zoom: 16, maxZoom: 17 },
+      amenity: { zoom: 16, maxZoom: 17 },
+      shop: { zoom: 16, maxZoom: 17 },
+      tourism: { zoom: 16, maxZoom: 17 },
+    };
+
+    const appState = {
+      connected: false,
+      spoofingMode: "idle",
+      selectedPin: [51.3397, 12.3731],
+      selectedLabel: "",
+      liveLocation: null,
+      devices: [],
+      bookmarks: [],
+      recents: [],
+      savedRoutes: [],
+      activeTag: "All",
+      nudgeStep: 15,
+      drawingRoute: false,
+      routeWaypoints: [],
+      contextCoords: null,
+      pendingSaveCoords: null,
+      currentTileKey: "osm",
+      searchSeq: 0,
+      lastSearchResults: [],
+    };
+
+    const map = L.map("map", {
+      center: appState.selectedPin,
+      zoom: 12,
+      zoomControl: false,
+    });
+    L.control.zoom({ position: "bottomright" }).addTo(map);
+    TILE_LAYERS.osm.addTo(map);
+
+    const TARGET_PIN_SVG = `
+      <div class="target-pin-wrap">
+        <svg viewBox="0 0 44 56" width="44" height="56" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <ellipse cx="22" cy="52" rx="9" ry="3.4" fill="rgba(0,0,0,0.42)"/>
+          <path d="M22 3C11.506 3 3 11.42 3 21.8C3 34.4 20.1 49.9 21.15 50.85C21.63 51.28 22.37 51.28 22.85 50.85C23.9 49.9 41 34.4 41 21.8C41 11.42 32.494 3 22 3Z" fill="url(#tpPinGrad)" stroke="#ffffff" stroke-width="2.8"/>
+          <circle cx="22" cy="21" r="7.5" fill="#ffffff"/>
+          <circle cx="22" cy="21" r="3.4" fill="#991b1b"/>
+          <defs>
+            <linearGradient id="tpPinGrad" x1="22" y1="3" x2="22" y2="51" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#ff5a4f"/>
+              <stop offset="55%" stop-color="#ea4335"/>
+              <stop offset="100%" stop-color="#b91c1c"/>
+            </linearGradient>
+          </defs>
+        </svg>
+      </div>`;
+
+    const BOOKMARK_PIN_SVG = `
+      <div class="bookmark-pin-wrap">
+        <svg viewBox="0 0 28 36" width="28" height="36" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <ellipse cx="14" cy="34" rx="5.5" ry="2" fill="rgba(0,0,0,0.38)"/>
+          <path d="M14 2C7.373 2 2 7.31 2 13.86C2 21.85 12.78 31.7 13.45 32.3C13.76 32.58 14.24 32.58 14.55 32.3C15.22 31.7 26 21.85 26 13.86C26 7.31 20.627 2 14 2Z" fill="#65a30d" stroke="#ffffff" stroke-width="2.2"/>
+          <circle cx="14" cy="13.5" r="4.5" fill="#fef08a"/>
+        </svg>
+      </div>`;
+
+    const targetMarker = L.marker(appState.selectedPin, {
+      draggable: true,
+      zIndexOffset: 1000,
+      icon: L.divIcon({
+        className: "",
+        html: TARGET_PIN_SVG,
+        iconSize: [44, 56],
+        iconAnchor: [22, 52],
+      }),
+    }).addTo(map);
+
+    const liveMarker = L.marker(appState.selectedPin, {
+      interactive: false,
+      zIndexOffset: 800,
+      icon: L.divIcon({
+        className: "",
+        html: '<div class="live-beacon-wrap"><div class="live-beacon-ring"></div><div class="live-beacon-core"></div></div>',
+        iconSize: [28, 28],
+        iconAnchor: [14, 14],
+      }),
+    });
+
+    function syncPinScaleToZoom() {
+      const z = map.getZoom();
+      const pinScale = Math.max(0.92, Math.min(1.55, 0.72 + z * 0.046));
+      const subScale = Math.max(0.85, Math.min(1.35, 0.72 + z * 0.035));
+      const mapEl = document.getElementById("map");
+      mapEl.style.setProperty("--pin-scale", pinScale.toFixed(3));
+      mapEl.style.setProperty("--subpin-scale", subScale.toFixed(3));
+    }
+
+    function animateTargetPinDrop() {
+      const el = targetMarker.getElement()?.querySelector(".target-pin-wrap");
+      if (!el) return;
+      el.classList.remove("dropping");
+      void el.offsetWidth;
+      el.classList.add("dropping");
+    }
+
+    map.on("zoom zoomend", syncPinScaleToZoom);
+    syncPinScaleToZoom();
+
+    const bookmarkLayer = L.layerGroup().addTo(map);
+    const routeLayer = L.layerGroup().addTo(map);
+
+    const $ = (id) => document.getElementById(id);
+
+    function getSidebarPaddingLeft() {
+      const sb = $("sidebar");
+      if (!sb || sb.classList.contains("collapsed") || window.innerWidth <= 780) return 48;
+      return sb.getBoundingClientRect().width + 36;
+    }
+
+    function inferZoomProfile(item) {
+      const keys = [item.type, item.osm_value, item.osm_key].filter(Boolean);
+      for (const k of keys) {
+        if (ZOOM_BY_PLACE_TYPE[k]) return ZOOM_BY_PLACE_TYPE[k];
+      }
+      return { zoom: 15, maxZoom: 16 };
+    }
+
+    function focusMapOnLocation(lat, lng, item = null) {
+      const padLeft = getSidebarPaddingLeft();
+      if (item && Array.isArray(item.bbox) && item.bbox.length === 4) {
+        const [south, west, north, east] = item.bbox;
+        const profile = inferZoomProfile(item);
+        const spanMeters = haversineMeters([south, west], [north, east]);
+        const capZoom = spanMeters < 400 ? 16 : profile.maxZoom;
+        map.fitBounds(
+          [
+            [south, west],
+            [north, east],
+          ],
+          {
+            paddingTopLeft: [padLeft, 64],
+            paddingBottomRight: [56, 56],
+            maxZoom: capZoom,
+            animate: true,
+          }
+        );
+        return;
+      }
+
+      const profile = item ? inferZoomProfile(item) : { zoom: 15, maxZoom: 16 };
+      const targetZoom = profile.zoom;
+      const offsetPx = padLeft > 100 ? Math.round((padLeft - 48) / 2) : 0;
+      const projected = map.project([lat, lng], targetZoom);
+      const adjustedCenter = map.unproject([projected.x - offsetPx, projected.y], targetZoom);
+      map.setView(adjustedCenter, targetZoom, { animate: true });
+    }
+
+    function showToast(msg, type = "info") {
+      const el = document.createElement("div");
+      el.className = `toast ${type}`;
+      el.textContent = msg;
+      $("toastStack").appendChild(el);
+      setTimeout(() => el.remove(), 3400);
+    }
+
+    async function apiJson(url, options = {}) {
+      const res = await fetch(url, {
+        headers: { "Content-Type": "application/json" },
+        ...options,
+      });
+      const text = await res.text();
+      try {
+        return JSON.parse(text);
+      } catch {
+        return { raw: text };
+      }
+    }
+
+    function haversineMeters(a, b) {
+      const R = 6371000;
+      const dLat = ((b[0] - a[0]) * Math.PI) / 180;
+      const dLng = ((b[1] - a[1]) * Math.PI) / 180;
+      const p1 = (a[0] * Math.PI) / 180;
+      const p2 = (b[0] * Math.PI) / 180;
+      const x = Math.sin(dLat / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dLng / 2) ** 2;
+      return 2 * R * Math.atan2(Math.sqrt(x), Math.sqrt(Math.max(0, 1 - x)));
+    }
+
+    function formatDistance(meters) {
+      if (meters >= 1000) return `${(meters / 1000).toFixed(2)} km`;
+      return `${Math.round(meters)} m`;
+    }
+
+    function parseCoordinateInput(raw) {
+      const text = raw.trim();
+      const mapsAt = text.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/);
+      if (mapsAt) return [parseFloat(mapsAt[1]), parseFloat(mapsAt[2])];
+      const qParam = text.match(/[?&](?:q|ll|destination)=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/);
+      if (qParam) return [parseFloat(qParam[1]), parseFloat(qParam[2])];
+      const plain = text.match(/^(-?\d+(?:\.\d+)?)\s*[,\s]\s*(-?\d+(?:\.\d+)?)$/);
+      if (plain) {
+        const lat = parseFloat(plain[1]);
+        const lng = parseFloat(plain[2]);
+        if (lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) return [lat, lng];
+      }
+      return null;
+    }
+
+    let reverseTimer = null;
+    function setSelectedPin(lat, lng, options = {}) {
+      const { pan = false, searchItem = null, label = null, triggerAutoTeleport = false } = options;
+      appState.selectedPin = [lat, lng];
+      targetMarker.setLatLng([lat, lng]);
+      animateTargetPinDrop();
+      $("coordsText").textContent = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+      if (pan) {
+        focusMapOnLocation(lat, lng, searchItem);
+      }
+      if (label !== null) {
+        appState.selectedLabel = label;
+        $("placeLabel").textContent = label || `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+      } else {
+        appState.selectedLabel = "";
+        $("placeLabel").textContent = "Resolving address…";
+        clearTimeout(reverseTimer);
+        reverseTimer = setTimeout(async () => {
+          const data = await apiJson(`/api/reverse?lat=${lat}&lng=${lng}`);
+          if (data.name) {
+            appState.selectedLabel = data.name;
+            $("placeLabel").textContent = data.name;
+          } else {
+            $("placeLabel").textContent = `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+          }
+        }, 450);
+      }
+      if (triggerAutoTeleport && appState.connected && $("autoTeleportToggle").checked) {
+        teleportTo(lat, lng, appState.selectedLabel);
+      }
+    }
+
+    function updateControlStates() {
+      const conn = appState.connected;
+      $("teleportBtn").disabled = !conn;
+      $("stopSpoofBtn").disabled = !conn || appState.spoofingMode === "idle";
+      $("playRouteBtn").disabled = !conn || appState.routeWaypoints.length < 2;
+      $("pauseRouteBtn").disabled = appState.spoofingMode !== "route";
+      $("stopRouteBtn").disabled = appState.spoofingMode !== "route";
+      $("connectBtn").style.display = conn ? "none" : "inline-flex";
+      $("disconnectBtn").style.display = conn ? "inline-flex" : "none";
+
+      const badge = $("connBadge");
+      badge.className = "status-badge" + (conn ? " connected" : "");
+      $("connBadgeText").textContent = conn ? "Connected" : "Disconnected";
+
+      const liveBadge = $("liveStatusBadge");
+      if (appState.spoofingMode === "route") {
+        liveBadge.className = "status-badge spoofing";
+        $("liveStatusText").textContent = "Route Active";
+      } else if (appState.spoofingMode === "static") {
+        liveBadge.className = "status-badge spoofing";
+        $("liveStatusText").textContent = "Spoofing Active";
+      } else {
+        liveBadge.className = "status-badge";
+        $("liveStatusText").textContent = "Real GPS";
+      }
+
+      if (appState.liveLocation) {
+        liveMarker.setLatLng(appState.liveLocation);
+        if (!map.hasLayer(liveMarker)) liveMarker.addTo(map);
+        $("liveCoordsReadout").style.display = "inline";
+        $("liveCoordsReadout").textContent = `${appState.liveLocation[0].toFixed(5)}, ${appState.liveLocation[1].toFixed(5)}`;
+      } else {
+        if (map.hasLayer(liveMarker)) map.removeLayer(liveMarker);
+        $("liveCoordsReadout").style.display = "none";
+      }
+    }
+
+    async function refreshDevices() {
+      const select = $("deviceSelect");
+      select.innerHTML = '<option value="">Scanning for iOS devices…</option>';
+      const data = await apiJson("/list_devices");
+      if (data.error) {
+        select.innerHTML = `<option value="">Error: ${data.error}</option>`;
+        showToast(data.error, "error");
+        return;
+      }
+      const list = [];
+      for (const [udid, connMap] of Object.entries(data)) {
+        for (const [connLabel, entries] of Object.entries(connMap)) {
+          for (const info of entries) {
+            list.push({
+              udid,
+              connType: connLabel === "Wifi" ? "Network" : connLabel === "Manual Wifi" ? "Manual" : connLabel,
+              connLabel,
+              name: info.DeviceName || "iOS Device",
+              iosVersion: info.ProductVersion || "Unknown",
+              model: info.ProductType || "",
+            });
+          }
+        }
+      }
+      appState.devices = list;
+      if (!list.length) {
+        select.innerHTML = '<option value="">No iOS devices detected</option>';
+        return;
+      }
+      select.innerHTML = list
+        .map(
+          (d, idx) =>
+            `<option value="${idx}">[${d.connLabel}] ${d.name} — iOS ${d.iosVersion}</option>`
+        )
+        .join("");
+    }
+
+    async function connectSelectedDevice() {
+      const idx = $("deviceSelect").value;
+      const dev = appState.devices[idx];
+      if (!dev) {
+        showToast("Select a detected device first", "error");
+        return;
+      }
+      $("connectBtn").disabled = true;
+      $("connectBtn").textContent = "Connecting…";
+      try {
+        const res = await apiJson("/connect_device", {
+          method: "POST",
+          body: JSON.stringify({
+            udid: dev.udid,
+            connType: dev.connType,
+            ios_version: dev.iosVersion,
+            device_name: dev.name,
+          }),
+        });
+        if (res.developer_mode_required) {
+          $("devModeModal").classList.add("open");
+          return;
+        }
+        if (res.error) {
+          showToast(res.error, "error");
+          return;
+        }
+        appState.connected = true;
+        showToast(`Connected to ${dev.name} (${dev.connLabel})`, "success");
+        updateControlStates();
+      } finally {
+        $("connectBtn").disabled = false;
+        $("connectBtn").textContent = "Connect Device";
+      }
+    }
+
+    async function disconnectDevice() {
+      await apiJson("/stop_tunnel", { method: "POST" });
+      appState.connected = false;
+      appState.spoofingMode = "idle";
+      appState.liveLocation = null;
+      updateControlStates();
+      showToast("Disconnected tunnel", "info");
+    }
+
+    async function teleportTo(lat, lng, label = "") {
+      if (!appState.connected) {
+        showToast("Connect a device first", "error");
+        return;
+      }
+      const jitter_m = parseFloat($("jitterSlider").value || "0");
+      const res = await apiJson("/set_location", {
+        method: "POST",
+        body: JSON.stringify({ lat, lng, jitter_m, label }),
+      });
+      if (res.error) {
+        showToast(res.error, "error");
+        return;
+      }
+      appState.spoofingMode = "static";
+      appState.liveLocation = [lat, lng];
+      updateControlStates();
+      await loadBookmarksAndRecents();
+      showToast(`Teleported to ${label || `${lat.toFixed(5)}, ${lng.toFixed(5)}`}`, "success");
+    }
+
+    async function stopSpoofing() {
+      const res = await apiJson("/stop_location", { method: "POST" });
+      if (res.error) {
+        showToast(res.error, "error");
+        return;
+      }
+      appState.spoofingMode = "idle";
+      appState.liveLocation = null;
+      $("routeProgressFill").style.width = "0%";
+      updateControlStates();
+      showToast("Restored real device GPS", "info");
+    }
+
+    async function nudge(bearingDeg) {
+      if (!appState.connected) {
+        showToast("Connect a device first", "error");
+        return;
+      }
+      if (appState.spoofingMode === "idle") {
+        await teleportTo(appState.selectedPin[0], appState.selectedPin[1], appState.selectedLabel);
+      }
+      const res = await apiJson("/api/nudge", {
+        method: "POST",
+        body: JSON.stringify({ bearing_deg: bearingDeg, distance_m: appState.nudgeStep }),
+      });
+      if (res.error) {
+        showToast(res.error, "error");
+        return;
+      }
+      appState.liveLocation = [res.lat, res.lng];
+      setSelectedPin(res.lat, res.lng, { label: `${res.lat.toFixed(5)}, ${res.lng.toFixed(5)}` });
+      map.panTo([res.lat, res.lng], { animate: true });
+      updateControlStates();
+    }
+
+    function selectSearchResult(item) {
+      $("searchResults").classList.remove("open");
+      setSelectedPin(item.lat, item.lng, {
+        pan: true,
+        searchItem: item,
+        label: item.name,
+        triggerAutoTeleport: true,
+      });
+    }
+
+    async function runSearch(query, autoJumpFirst = false) {
+      const q = query.trim();
+      const box = $("searchResults");
+      if (!q) {
+        box.classList.remove("open");
+        return;
+      }
+      const parsed = parseCoordinateInput(q);
+      if (parsed) {
+        const coordItem = {
+          name: `${parsed[0].toFixed(5)}, ${parsed[1].toFixed(5)}`,
+          lat: parsed[0],
+          lng: parsed[1],
+          type: "locality",
+          bbox: null,
+        };
+        appState.lastSearchResults = [coordItem];
+        if (autoJumpFirst) {
+          selectSearchResult(coordItem);
+          return;
+        }
+        box.innerHTML = `
+          <div class="search-item" data-result-idx="0" role="option">
+            <div class="search-item-title">Jump to coordinates</div>
+            <div class="search-item-sub">${parsed[0].toFixed(6)}, ${parsed[1].toFixed(6)}</div>
+          </div>`;
+        box.classList.add("open");
+        return;
+      }
+
+      const seq = ++appState.searchSeq;
+      box.innerHTML = '<div class="search-status">Searching…</div>';
+      box.classList.add("open");
+
+      const center = map.getCenter();
+      let res = await apiJson(
+        `/api/geocode?q=${encodeURIComponent(q)}&lat=${center.lat.toFixed(4)}&lng=${center.lng.toFixed(4)}`
+      );
+
+      if (!Array.isArray(res)) {
+        try {
+          const direct = await fetch(
+            `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=8&lat=${center.lat.toFixed(4)}&lon=${center.lng.toFixed(4)}`
+          );
+          const payload = await direct.json();
+          res = (payload.features || []).map((f) => {
+            const p = f.properties || {};
+            const ext = Array.isArray(p.extent) && p.extent.length === 4
+              ? [Math.min(p.extent[3], p.extent[1]), Math.min(p.extent[0], p.extent[2]), Math.max(p.extent[3], p.extent[1]), Math.max(p.extent[0], p.extent[2])]
+              : null;
+            const name = [p.name, [p.street, p.housenumber].filter(Boolean).join(" "), p.city || p.town || p.village, p.state, p.country]
+              .filter(Boolean)
+              .join(", ");
+            return {
+              name: name || `${f.geometry.coordinates[1].toFixed(5)}, ${f.geometry.coordinates[0].toFixed(5)}`,
+              lat: f.geometry.coordinates[1],
+              lng: f.geometry.coordinates[0],
+              type: String(p.type || p.osm_value || "").toLowerCase(),
+              osm_key: String(p.osm_key || "").toLowerCase(),
+              osm_value: String(p.osm_value || "").toLowerCase(),
+              bbox: ext,
+            };
+          });
+        } catch {
+          res = { error: res.error || "Geocoder unreachable" };
+        }
+      }
+
+      if (seq !== appState.searchSeq) return;
+
+      if (!Array.isArray(res)) {
+        appState.lastSearchResults = [];
+        box.innerHTML = `<div class="search-status">Search failed: ${escapeHtml(res.error || "Network error")}</div>`;
+        box.classList.add("open");
+        return;
+      }
+
+      if (!res.length) {
+        appState.lastSearchResults = [];
+        box.innerHTML = '<div class="search-status">No matching places found</div>';
+        box.classList.add("open");
+        return;
+      }
+
+      appState.lastSearchResults = res;
+
+      if (autoJumpFirst) {
+        selectSearchResult(res[0]);
+        return;
+      }
+
+      box.innerHTML = res
+        .map(
+          (item, idx) => `
+          <div class="search-item" data-result-idx="${idx}" role="option">
+            <div class="search-item-title">${escapeHtml(item.name)}</div>
+            <div class="search-item-sub">
+              ${item.type ? `<span class="tag-pill">${escapeHtml(item.type)}</span>` : ""}
+              <span>${item.lat.toFixed(5)}, ${item.lng.toFixed(5)}</span>
+            </div>
+          </div>`
+        )
+        .join("");
+      box.classList.add("open");
+    }
+
+    function renderBookmarkMarkers() {
+      bookmarkLayer.clearLayers();
+      for (const bm of appState.bookmarks) {
+        const marker = L.marker([bm.lat, bm.lng], {
+          icon: L.divIcon({
+            className: "",
+            html: BOOKMARK_PIN_SVG,
+            iconSize: [28, 36],
+            iconAnchor: [14, 34],
+          }),
+        });
+        marker.bindTooltip(`${bm.name} (${bm.tag})`, { direction: "top", offset: [0, -34] });
+        marker.on("click", () => {
+          setSelectedPin(bm.lat, bm.lng, { pan: false, label: bm.name, triggerAutoTeleport: true });
+        });
+        marker.addTo(bookmarkLayer);
+      }
+    }
+
+    function renderBookmarksUI() {
+      const filterText = $("bookmarkFilterInput").value.trim().toLowerCase();
+      const tags = ["All", ...new Set(appState.bookmarks.map((b) => b.tag || "Pinned"))];
+      if (!tags.includes(appState.activeTag)) appState.activeTag = "All";
+
+      $("tagFilterRow").innerHTML = tags
+        .map(
+          (t) =>
+            `<button class="chip ${t === appState.activeTag ? "active" : ""}" data-tag="${escapeHtml(t)}">${escapeHtml(t)}</button>`
+        )
+        .join("");
+
+      const filtered = appState.bookmarks.filter((b) => {
+        const tagOk = appState.activeTag === "All" || (b.tag || "Pinned") === appState.activeTag;
+        const textOk =
+          !filterText ||
+          b.name.toLowerCase().includes(filterText) ||
+          (b.tag || "").toLowerCase().includes(filterText);
+        return tagOk && textOk;
+      });
+
+      $("bookmarkCount").textContent = String(appState.bookmarks.length);
+      const container = $("bookmarksList");
+      if (!filtered.length) {
+        container.innerHTML = '<div class="empty-state">No saved places yet. Click "★ Save" or right-click the map.</div>';
+      } else {
+        container.innerHTML = filtered
+          .map(
+            (b) => `
+            <div class="place-item" data-bm-id="${b.id}">
+              <div class="place-item-main">
+                <div class="place-item-name">${escapeHtml(b.name)}</div>
+                <div class="place-item-meta">
+                  <span class="tag-pill">${escapeHtml(b.tag || "Pinned")}</span>
+                  <span>${b.lat.toFixed(4)}, ${b.lng.toFixed(4)}</span>
+                </div>
+              </div>
+              <div class="row" style="gap:6px;">
+                <button class="btn btn-sm btn-primary" data-go-bm="${b.id}" title="Teleport to place">Go</button>
+                <button class="icon-btn danger" data-del-bm="${b.id}" title="Delete place" aria-label="Delete place">×</button>
+              </div>
+            </div>`
+          )
+          .join("");
+      }
+
+      const recentsEl = $("recentsList");
+      if (!appState.recents.length) {
+        recentsEl.innerHTML = '<div class="empty-state">Teleported coordinates appear here automatically.</div>';
+      } else {
+        recentsEl.innerHTML = appState.recents
+          .map(
+            (r, idx) => `
+            <div class="place-item" data-recent-idx="${idx}">
+              <div class="place-item-main">
+                <div class="place-item-name">${escapeHtml(r.name)}</div>
+                <div class="place-item-meta">${r.lat.toFixed(5)}, ${r.lng.toFixed(5)}</div>
+              </div>
+              <button class="btn btn-sm" data-go-recent="${idx}">Go</button>
+            </div>`
+          )
+          .join("");
+      }
+
+      $("savedRoutesCount").textContent = String(appState.savedRoutes.length);
+      const routesEl = $("savedRoutesList");
+      if (!appState.savedRoutes.length) {
+        routesEl.innerHTML = '<div class="empty-state">Draw or import a GPX route and save it for reuse.</div>';
+      } else {
+        routesEl.innerHTML = appState.savedRoutes
+          .map(
+            (rt) => `
+            <div class="place-item" data-load-route="${rt.id}">
+              <div class="place-item-main">
+                <div class="place-item-name">${escapeHtml(rt.name)}</div>
+                <div class="place-item-meta">${rt.waypoints.length} pts · ${formatDistance(rt.distance_m || 0)} · ${rt.speed_kmh || 12} km/h</div>
+              </div>
+              <button class="icon-btn danger" data-del-route="${rt.id}" title="Delete route" aria-label="Delete route">×</button>
+            </div>`
+          )
+          .join("");
+      }
+
+      renderBookmarkMarkers();
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;");
+    }
+
+    async function loadBookmarksAndRecents() {
+      const data = await apiJson("/api/bookmarks");
+      appState.bookmarks = data.bookmarks || [];
+      appState.recents = data.recents || [];
+      appState.savedRoutes = data.routes || [];
+      renderBookmarksUI();
+    }
+
+    function openSaveModal(lat, lng, suggestedName = "") {
+      appState.pendingSaveCoords = [lat, lng];
+      $("saveNameInput").value = suggestedName || "";
+      $("saveCoordsPreview").textContent = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+      $("saveModal").classList.add("open");
+      setTimeout(() => $("saveNameInput").focus(), 50);
+    }
+
+    function renderRouteOnMap() {
+      routeLayer.clearLayers();
+      const pts = appState.routeWaypoints;
+      let dist = 0;
+      for (let i = 1; i < pts.length; i++) dist += haversineMeters(pts[i - 1], pts[i]);
+      $("routeStatsLabel").textContent = `${pts.length} pts · ${formatDistance(dist)}`;
+      if (pts.length >= 2) {
+        L.polyline(pts, {
+          color: "#f59e0b",
+          weight: 5,
+          opacity: 0.9,
+          dashArray: "8 7",
+        }).addTo(routeLayer);
+      }
+      pts.forEach((pt, idx) => {
+        const m = L.marker(pt, {
+          draggable: true,
+          icon: L.divIcon({
+            className: "",
+            html: `<div class="route-wp-dot">${idx + 1}</div>`,
+            iconSize: [22, 22],
+            iconAnchor: [11, 11],
+          }),
+        }).addTo(routeLayer);
+        m.bindTooltip(`#${idx + 1}`, { direction: "top" });
+        m.on("dragend", (e) => {
+          const ll = e.target.getLatLng();
+          appState.routeWaypoints[idx] = [ll.lat, ll.lng];
+          renderRouteOnMap();
+        });
+      });
+      updateControlStates();
+    }
+
+    function parseGpxText(xmlText) {
+      const doc = new DOMParser().parseFromString(xmlText, "application/xml");
+      const nodes = [...doc.querySelectorAll("trkpt, rtept, wpt")];
+      return nodes
+        .map((n) => [parseFloat(n.getAttribute("lat")), parseFloat(n.getAttribute("lon"))])
+        .filter(([lat, lng]) => !Number.isNaN(lat) && !Number.isNaN(lng));
+    }
+
+    async function pollStatus() {
+      try {
+        const st = await apiJson("/api/status");
+        appState.connected = Boolean(st.connected);
+        appState.spoofingMode = st.mode || "idle";
+        appState.liveLocation = st.live_location || null;
+        if (st.route && st.route.active) {
+          const pct = Math.round((st.route.progress || 0) * 100);
+          $("routeProgressFill").style.width = `${pct}%`;
+          $("pauseRouteBtn").textContent = st.route.paused ? "Resume" : "Pause";
+        } else {
+          $("pauseRouteBtn").textContent = "Pause";
+          if (appState.spoofingMode !== "route") $("routeProgressFill").style.width = "0%";
+        }
+        updateControlStates();
+      } catch {}
+    }
+
+    function setTileLayer(key) {
+      const validKey = TILE_LAYERS[key] ? key : "osm";
+      Object.values(TILE_LAYERS).forEach((layer) => {
+        if (map.hasLayer(layer)) map.removeLayer(layer);
+      });
+      TILE_LAYERS[validKey].addTo(map);
+      $("map").classList.toggle("osm-dark", validKey === "osm_dark");
+      appState.currentTileKey = validKey;
+      $("tileStyleSelect").value = validKey;
+      localStorage.setItem("travelpear_tile", validKey);
+    }
+
+    function applyTheme(theme) {
+      document.documentElement.setAttribute("data-theme", theme);
+      localStorage.setItem("travelpear_theme", theme);
+    }
+
+    map.on("click", (e) => {
+      $("contextMenu").classList.remove("open");
+      if (appState.drawingRoute) {
+        appState.routeWaypoints.push([e.latlng.lat, e.latlng.lng]);
+        renderRouteOnMap();
+        return;
+      }
+      setSelectedPin(e.latlng.lat, e.latlng.lng, { triggerAutoTeleport: true });
+    });
+
+    map.on("contextmenu", (e) => {
+      e.originalEvent.preventDefault();
+      appState.contextCoords = [e.latlng.lat, e.latlng.lng];
+      const menu = $("contextMenu");
+      menu.style.left = `${Math.min(window.innerWidth - 240, e.originalEvent.clientX)}px`;
+      menu.style.top = `${Math.min(window.innerHeight - 230, e.originalEvent.clientY)}px`;
+      menu.classList.add("open");
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest("#contextMenu")) $("contextMenu").classList.remove("open");
+      if (!e.target.closest(".search-wrap")) $("searchResults").classList.remove("open");
+    });
+
+    $("contextMenu").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-action]");
+      if (!btn || !appState.contextCoords) return;
+      const [lat, lng] = appState.contextCoords;
+      const action = btn.dataset.action;
+      $("contextMenu").classList.remove("open");
+      if (action === "teleport") {
+        setSelectedPin(lat, lng);
+        teleportTo(lat, lng);
+      } else if (action === "pin") {
+        setSelectedPin(lat, lng);
+      } else if (action === "save") {
+        setSelectedPin(lat, lng);
+        openSaveModal(lat, lng);
+      } else if (action === "waypoint") {
+        appState.routeWaypoints.push([lat, lng]);
+        renderRouteOnMap();
+        showToast("Added waypoint to route", "info");
+      } else if (action === "copy") {
+        navigator.clipboard.writeText(`${lat.toFixed(6)}, ${lng.toFixed(6)}`);
+        showToast("Copied coordinates", "info");
+      }
+    });
+
+    targetMarker.on("dragend", () => {
+      const ll = targetMarker.getLatLng();
+      setSelectedPin(ll.lat, ll.lng, { triggerAutoTeleport: true });
+    });
+
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => {
+          b.classList.remove("active");
+          b.setAttribute("aria-selected", "false");
+        });
+        document.querySelectorAll(".tab-body").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        btn.setAttribute("aria-selected", "true");
+        $(`tab-${btn.dataset.tab}`).classList.add("active");
+      });
+    });
+
+    $("collapseBtn").addEventListener("click", () => $("sidebar").classList.add("collapsed"));
+    $("expandSidebarBtn").addEventListener("click", () => $("sidebar").classList.remove("collapsed"));
+    $("themeToggleBtn").addEventListener("click", () => {
+      const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      applyTheme(next);
+    });
+    $("tileStyleSelect").addEventListener("change", (e) => setTileLayer(e.target.value));
+
+    $("refreshDevicesBtn").addEventListener("click", refreshDevices);
+    $("connectBtn").addEventListener("click", connectSelectedDevice);
+    $("disconnectBtn").addEventListener("click", disconnectDevice);
+    $("teleportBtn").addEventListener("click", () =>
+      teleportTo(appState.selectedPin[0], appState.selectedPin[1], appState.selectedLabel)
+    );
+    $("stopSpoofBtn").addEventListener("click", stopSpoofing);
+
+    $("copyCoordsBtn").addEventListener("click", () => {
+      navigator.clipboard.writeText(`${appState.selectedPin[0].toFixed(6)}, ${appState.selectedPin[1].toFixed(6)}`);
+      showToast("Coordinates copied", "info");
+    });
+
+    $("savePinBtn").addEventListener("click", () =>
+      openSaveModal(appState.selectedPin[0], appState.selectedPin[1], appState.selectedLabel.split(",")[0] || "")
+    );
+
+    $("closeSaveModalBtn").addEventListener("click", () => $("saveModal").classList.remove("open"));
+    $("cancelSaveModalBtn").addEventListener("click", () => $("saveModal").classList.remove("open"));
+    $("confirmSaveModalBtn").addEventListener("click", async () => {
+      if (!appState.pendingSaveCoords) return;
+      const [lat, lng] = appState.pendingSaveCoords;
+      const name = $("saveNameInput").value.trim() || `${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+      const tag = $("saveTagInput").value.trim() || "Pinned";
+      const res = await apiJson("/api/bookmarks", {
+        method: "POST",
+        body: JSON.stringify({ name, lat, lng, tag }),
+      });
+      if (res.error) {
+        showToast(res.error, "error");
+        return;
+      }
+      $("saveModal").classList.remove("open");
+      await loadBookmarksAndRecents();
+      showToast(`Saved "${name}"`, "success");
+    });
+
+    $("cancelDevModeBtn").addEventListener("click", () => $("devModeModal").classList.remove("open"));
+    $("enableDevModeBtn").addEventListener("click", async () => {
+      const idx = $("deviceSelect").value;
+      const dev = appState.devices[idx];
+      if (!dev) return;
+      const res = await apiJson("/enable_developer_mode", {
+        method: "POST",
+        body: JSON.stringify({ udid: dev.udid }),
+      });
+      $("devModeModal").classList.remove("open");
+      if (res.error) showToast(res.error, "error");
+      else showToast("Developer Mode prompt sent to device", "success");
+    });
+
+    let searchDebounce = null;
+    $("searchInput").addEventListener("input", (e) => {
+      const q = e.target.value;
+      $("searchClearBtn").classList.toggle("visible", Boolean(q.trim()));
+      clearTimeout(searchDebounce);
+      if (!q.trim()) {
+        $("searchResults").classList.remove("open");
+        return;
+      }
+      searchDebounce = setTimeout(() => runSearch(q, false), 250);
+    });
+
+    $("searchInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        clearTimeout(searchDebounce);
+        if (appState.lastSearchResults.length && $("searchResults").classList.contains("open")) {
+          selectSearchResult(appState.lastSearchResults[0]);
+        } else {
+          runSearch($("searchInput").value, true);
+        }
+      }
+    });
+
+    $("searchGoBtn").addEventListener("click", () => {
+      clearTimeout(searchDebounce);
+      runSearch($("searchInput").value, true);
+    });
+
+    $("searchClearBtn").addEventListener("click", () => {
+      $("searchInput").value = "";
+      $("searchClearBtn").classList.remove("visible");
+      $("searchResults").classList.remove("open");
+      appState.lastSearchResults = [];
+    });
+
+    $("searchResults").addEventListener("click", (e) => {
+      const itemEl = e.target.closest("[data-result-idx]");
+      if (!itemEl) return;
+      const item = appState.lastSearchResults[parseInt(itemEl.dataset.resultIdx, 10)];
+      if (item) selectSearchResult(item);
+    });
+
+    $("jitterSlider").addEventListener("input", async (e) => {
+      const val = parseFloat(e.target.value);
+      $("jitterValue").textContent = `${val} m`;
+      await apiJson("/api/jitter", { method: "POST", body: JSON.stringify({ jitter_m: val }) });
+    });
+
+    $("nudgeStepChips").addEventListener("click", (e) => {
+      const chip = e.target.closest("[data-step]");
+      if (!chip) return;
+      $("nudgeStepChips").querySelectorAll(".chip").forEach((c) => c.classList.remove("active"));
+      chip.classList.add("active");
+      appState.nudgeStep = parseFloat(chip.dataset.step);
+      $("dpadStepLabel").textContent = `${appState.nudgeStep}m`;
+    });
+
+    document.querySelectorAll(".dpad-btn[data-bearing]").forEach((btn) => {
+      btn.addEventListener("click", () => nudge(parseFloat(btn.dataset.bearing)));
+    });
+
+    $("bookmarkFilterInput").addEventListener("input", renderBookmarksUI);
+    $("tagFilterRow").addEventListener("click", (e) => {
+      const chip = e.target.closest("[data-tag]");
+      if (!chip) return;
+      appState.activeTag = chip.dataset.tag;
+      renderBookmarksUI();
+    });
+
+    $("bookmarksList").addEventListener("click", async (e) => {
+      const delBtn = e.target.closest("[data-del-bm]");
+      if (delBtn) {
+        e.stopPropagation();
+        await apiJson(`/api/bookmarks/${delBtn.dataset.delBm}`, { method: "DELETE" });
+        await loadBookmarksAndRecents();
+        showToast("Place removed", "info");
+        return;
+      }
+      const goBtn = e.target.closest("[data-go-bm]");
+      const row = e.target.closest("[data-bm-id]");
+      const id = goBtn ? goBtn.dataset.goBm : row?.dataset.bmId;
+      const bm = appState.bookmarks.find((b) => b.id === id);
+      if (!bm) return;
+      if (goBtn) {
+        setSelectedPin(bm.lat, bm.lng, { pan: false, label: bm.name });
+        if (appState.connected) {
+          teleportTo(bm.lat, bm.lng, bm.name);
+        } else {
+          showToast(`Pin set to "${bm.name}"`, "info");
+        }
+        return;
+      }
+      setSelectedPin(bm.lat, bm.lng, { pan: true, label: bm.name });
+    });
+
+    $("recentsList").addEventListener("click", (e) => {
+      const goBtn = e.target.closest("[data-go-recent]");
+      const row = e.target.closest("[data-recent-idx]");
+      const idx = goBtn ? goBtn.dataset.goRecent : row?.dataset.recentIdx;
+      const item = appState.recents[idx];
+      if (!item) return;
+      if (goBtn) {
+        setSelectedPin(item.lat, item.lng, { pan: false, label: item.name });
+        if (appState.connected) {
+          teleportTo(item.lat, item.lng, item.name);
+        } else {
+          showToast(`Pin set to "${item.name}"`, "info");
+        }
+        return;
+      }
+      setSelectedPin(item.lat, item.lng, { pan: true, label: item.name });
+    });
+
+    $("clearRecentsBtn").addEventListener("click", async () => {
+      await apiJson("/api/recents/clear", { method: "POST" });
+      await loadBookmarksAndRecents();
+    });
+
+    $("exportBookmarksBtn").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify({ bookmarks: appState.bookmarks }, null, 2)], {
+        type: "application/json",
+      });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "travelpear-places.json";
+      a.click();
+    });
+
+    $("importBookmarksBtn").addEventListener("click", () => $("importBookmarksFile").click());
+    $("importBookmarksFile").addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const text = await file.text();
+      try {
+        const parsed = JSON.parse(text);
+        const bookmarks = Array.isArray(parsed) ? parsed : parsed.bookmarks || [];
+        const res = await apiJson("/api/bookmarks/import", {
+          method: "POST",
+          body: JSON.stringify({ bookmarks }),
+        });
+        await loadBookmarksAndRecents();
+        showToast(`Imported ${res.added || 0} places`, "success");
+      } catch {
+        showToast("Invalid JSON file", "error");
+      }
+      e.target.value = "";
+    });
+
+    $("drawRouteBtn").addEventListener("click", () => {
+      appState.drawingRoute = !appState.drawingRoute;
+      $("drawRouteBtn").classList.toggle("btn-primary", appState.drawingRoute);
+      $("drawRouteBtn").textContent = appState.drawingRoute ? "Done Drawing" : "Draw on Map";
+      map.getContainer().style.cursor = appState.drawingRoute ? "crosshair" : "";
+    });
+
+    $("undoWaypointBtn").addEventListener("click", () => {
+      appState.routeWaypoints.pop();
+      renderRouteOnMap();
+    });
+
+    $("clearRouteBtn").addEventListener("click", () => {
+      appState.routeWaypoints = [];
+      renderRouteOnMap();
+    });
+
+    $("saveRouteBtn").addEventListener("click", async () => {
+      if (appState.routeWaypoints.length < 2) {
+        showToast("Add at least 2 waypoints first", "error");
+        return;
+      }
+      const name = prompt("Route name:", `Route (${appState.routeWaypoints.length} pts)`);
+      if (!name) return;
+      await apiJson("/api/routes", {
+        method: "POST",
+        body: JSON.stringify({
+          name,
+          waypoints: appState.routeWaypoints,
+          speed_kmh: parseFloat($("speedSlider").value),
+        }),
+      });
+      await loadBookmarksAndRecents();
+      showToast(`Saved route "${name}"`, "success");
+    });
+
+    $("importGpxBtn").addEventListener("click", () => $("gpxFileInput").click());
+    $("gpxFileInput").addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const pts = parseGpxText(await file.text());
+      if (pts.length < 2) {
+        showToast("GPX file must contain at least 2 points", "error");
+        return;
+      }
+      appState.routeWaypoints = pts;
+      renderRouteOnMap();
+      map.fitBounds(L.latLngBounds(pts), {
+        paddingTopLeft: [getSidebarPaddingLeft(), 60],
+        paddingBottomRight: [56, 56],
+      });
+      showToast(`Loaded ${pts.length} GPX points`, "success");
+      e.target.value = "";
+    });
+
+    function setSpeedUI(kmh) {
+      $("speedSlider").value = kmh;
+      $("speedValueLabel").textContent = `${kmh} km/h`;
+      $("speedPresets").querySelectorAll(".chip").forEach((c) => {
+        c.classList.toggle("active", parseFloat(c.dataset.speed) === kmh);
+      });
+    }
+
+    $("speedPresets").addEventListener("click", async (e) => {
+      const chip = e.target.closest("[data-speed]");
+      if (!chip) return;
+      const kmh = parseFloat(chip.dataset.speed);
+      setSpeedUI(kmh);
+      if (appState.spoofingMode === "route") {
+        await apiJson("/api/route/speed", { method: "POST", body: JSON.stringify({ speed_kmh: kmh }) });
+      }
+    });
+
+    $("speedSlider").addEventListener("input", async (e) => {
+      const kmh = parseFloat(e.target.value);
+      setSpeedUI(kmh);
+      if (appState.spoofingMode === "route") {
+        await apiJson("/api/route/speed", { method: "POST", body: JSON.stringify({ speed_kmh: kmh }) });
+      }
+    });
+
+    $("playRouteBtn").addEventListener("click", async () => {
+      const res = await apiJson("/api/route/start", {
+        method: "POST",
+        body: JSON.stringify({
+          waypoints: appState.routeWaypoints,
+          speed_kmh: parseFloat($("speedSlider").value),
+          loop: $("loopRouteToggle").checked,
+          jitter_m: parseFloat($("jitterSlider").value || "0"),
+        }),
+      });
+      if (res.error) {
+        showToast(res.error, "error");
+        return;
+      }
+      appState.drawingRoute = false;
+      $("drawRouteBtn").classList.remove("btn-primary");
+      $("drawRouteBtn").textContent = "Draw on Map";
+      map.getContainer().style.cursor = "";
+      appState.spoofingMode = "route";
+      updateControlStates();
+      showToast("Route playback started", "success");
+    });
+
+    $("pauseRouteBtn").addEventListener("click", async () => {
+      const res = await apiJson("/api/route/pause", { method: "POST", body: JSON.stringify({}) });
+      if (!res.error) {
+        $("pauseRouteBtn").textContent = res.paused ? "Resume" : "Pause";
+        showToast(res.paused ? "Route paused" : "Route resumed", "info");
+      }
+    });
+
+    $("stopRouteBtn").addEventListener("click", async () => {
+      await apiJson("/api/route/stop", { method: "POST" });
+      appState.spoofingMode = "static";
+      $("routeProgressFill").style.width = "0%";
+      updateControlStates();
+      showToast("Route stopped (holding current pin)", "info");
+    });
+
+    $("savedRoutesList").addEventListener("click", async (e) => {
+      const delBtn = e.target.closest("[data-del-route]");
+      if (delBtn) {
+        e.stopPropagation();
+        await apiJson(`/api/routes/${delBtn.dataset.delRoute}`, { method: "DELETE" });
+        await loadBookmarksAndRecents();
+        showToast("Route deleted", "info");
+        return;
+      }
+      const row = e.target.closest("[data-load-route]");
+      if (!row) return;
+      const rt = appState.savedRoutes.find((r) => r.id === row.dataset.loadRoute);
+      if (!rt) return;
+      appState.routeWaypoints = rt.waypoints.map((p) => [...p]);
+      if (rt.speed_kmh) setSpeedUI(rt.speed_kmh);
+      renderRouteOnMap();
+      map.fitBounds(L.latLngBounds(appState.routeWaypoints), {
+        paddingTopLeft: [getSidebarPaddingLeft(), 60],
+        paddingBottomRight: [56, 56],
+      });
+      showToast(`Loaded "${rt.name}"`, "info");
+    });
+
+    $("exitServerBtn").addEventListener("click", async () => {
+      if (!confirm("Shut down local TravelPear server and restore real GPS?")) return;
+      await apiJson("/exit", { method: "POST" });
+      showToast("TravelPear server stopped", "info");
+    });
+
+    document.addEventListener("keydown", (e) => {
+      const tag = document.activeElement?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
+        if (e.key === "Escape") document.activeElement.blur();
+        return;
+      }
+      if (e.key === "/") {
+        e.preventDefault();
+        $("sidebar").classList.remove("collapsed");
+        $("searchInput").focus();
+        return;
+      }
+      if (e.key === "Escape") {
+        $("contextMenu").classList.remove("open");
+        $("saveModal").classList.remove("open");
+        if (appState.drawingRoute) $("drawRouteBtn").click();
+        return;
+      }
+      if ($("wasdToggle").checked) {
+        const keyMap = { w: 0, arrowup: 0, d: 90, arrowright: 90, s: 180, arrowdown: 180, a: 270, arrowleft: 270 };
+        const bearing = keyMap[e.key.toLowerCase()];
+        if (bearing !== undefined) {
+          e.preventDefault();
+          nudge(bearing);
+        }
+      }
+    });
+
+    (async function init() {
+      const savedTheme = localStorage.getItem("travelpear_theme") || "dark";
+      const savedTile = localStorage.getItem("travelpear_tile") || "osm";
+      applyTheme(savedTheme);
+      setTileLayer(savedTile);
+      await Promise.all([refreshDevices(), loadBookmarksAndRecents(), pollStatus()]);
+      if (appState.liveLocation) {
+        setSelectedPin(appState.liveLocation[0], appState.liveLocation[1], { pan: true });
+      } else if (appState.bookmarks.length) {
+        setSelectedPin(appState.bookmarks[0].lat, appState.bookmarks[0].lng, {
+          pan: true,
+          label: appState.bookmarks[0].name,
+        });
+      }
+      setInterval(pollStatus, 1500);
+    })();
+  </script>
+</body>
+</html>
